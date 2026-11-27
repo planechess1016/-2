@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>体育健康助手 · 体测分析 / AI 建议 / 课表</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark">跑</span>
+        <div>
+          <strong>体育健康助手</strong>
+          <small>体测分析 · AI 建议 · 课表</small>
+        </div>
+      </div>
+      <nav class="nav">
+        <button class="nav-item" data-view="timetable"><span class="nav-icon">📅</span>课表查询规划</button>
+        <button class="nav-item" data-view="fitness"><span class="nav-icon">💪</span>体测评估&amp;训练</button>
+        <button class="nav-item active" data-view="chat"><span class="nav-icon">💬</span>智能助手对话</button>
+        <button class="nav-item" data-view="settings"><span class="nav-icon">⚙️</span>设置</button>
+      </nav>
+      <div class="sidebar-foot">
+        <span id="llm-status" class="badge badge-warn">检查模型配置…</span>
+        <small id="llm-status-text">对话功能需要配置大模型</small>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section id="view-chat" class="view active">
+        <div class="view-head">
+          <div>
+            <h1>对话</h1>
+            <p class="muted">问成绩、要计划、查课表，直接说就行</p>
+          </div>
+        </div>
+        <div class="chat-shell">
+          <div id="chat-messages" class="chat-messages">
+            <div class="welcome-card">
+              <div class="welcome-mark">🏃</div>
+              <h2>你好，我是你的体育健康助手</h2>
+              <p>我可以读取你的体测数据做评分分析，给出训练与饮食建议，也能随时帮你查课表。</p>
+              <div class="suggestions">
+                <button class="chip" data-prompt="分析一下我的体测成绩，看看薄弱项在哪里">分析体测成绩</button>
+                <button class="chip" data-prompt="根据我的体测短板，给我一份四周训练计划">制定训练计划</button>
+                <button class="chip" data-prompt="今天有什么课？">今天有什么课</button>
+                <button class="chip" data-prompt="帮我查一下本周课表">本周课表</button>
+                <button class="chip" data-prompt="帮我把下周三上午十点到十一点四十的羽毛球课加到课表">添加课程</button>
+              </div>
+            </div>
+          </div>
+          <div id="chat-status" class="chat-status" hidden></div>
+          <form id="chat-form" class="chat-input">
+            <textarea id="chat-input" rows="1" placeholder="例如：我 1000 米 4 分 32，算及格吗？"></textarea>
+            <button id="chat-send" class="btn btn-primary" type="submit">发送</button>
+          </form>
+          <p class="chat-hint">Enter 发送 · Shift + Enter 换行 · 回答由 AI 生成，健康建议仅供参考</p>
+        </div>
+      </section>
+
+      <section id="view-fitness" class="view">
+        <div class="view-head">
+          <div>
+            <h1>体测成绩分析</h1>
+            <p class="muted">录入成绩后自动按《国家学生体质健康标准（2014 年修订）》换算</p>
+          </div>
+          <button class="btn btn-ghost" id="fitness-refresh">刷新数据</button>
+        </div>
+
+        <div class="grid two-col">
+          <div class="card">
+            <div class="card-head"><h2>个人档案</h2></div>
+            <form id="profile-form" class="form-grid">
+              <label>姓名<input name="name" type="text" placeholder="你的名字"></label>
+              <label>性别
+                <select name="gender">
+                  <option value="male">男</option>
+                  <option value="female">女</option>
+                </select>
+              </label>
+              <label>年级
+                <select name="grade_level">
+                  <option value="1">大一</option>
+                  <option value="2">大二</option>
+                  <option value="3">大三</option>
+                  <option value="4">大四</option>
+                </select>
+              </label>
+              <label>身高（cm）<input name="height_cm" type="number" step="0.1" min="100" max="250"></label>
+              <label>体重（kg）<input name="weight_kg" type="number" step="0.1" min="25" max="250"></label>
+              <div class="form-actions"><button class="btn btn-primary" type="submit">保存档案</button></div>
+            </form>
+          </div>
+
+          <div class="card" id="result-card">
+            <div class="card-head"><h2>最近一次评分</h2><span id="result-date" class="muted"></span></div>
+            <div id="result-panel" class="empty">还没有体测记录，右侧填成绩试试</div>
+          </div>
+        </div>
+
+        <div class="grid two-col">
+          <div class="card">
+            <div class="card-head"><h2>录入体测成绩</h2></div>
+            <form id="record-form" class="form-grid">
+              <label>测试日期<input name="test_date" type="date"></label>
+              <label>学期<input name="semester" type="text" placeholder="如 2025-2026-1"></label>
+              <label>身高（cm）<input name="height_cm" type="number" step="0.1" min="100" max="250"></label>
+              <label>体重（kg）<input name="weight_kg" type="number" step="0.1" min="25" max="250"></label>
+              <label>肺活量（ml）<input name="vital_capacity" type="number" min="500" max="9000"></label>
+              <label>50 米跑（秒）<input name="sprint_50" type="number" step="0.1" min="4" max="30"></label>
+              <label>坐位体前屈（cm）<input name="sit_and_reach" type="number" step="0.1" min="-30" max="40"></label>
+              <label>立定跳远（cm）<input name="long_jump" type="number" min="50" max="400"></label>
+              <label><span id="strength-label">引体向上（次）</span><input name="strength" type="number" min="0" max="100"></label>
+              <label><span id="run-label">1000 米</span><input name="endurance" type="text" placeholder="如 4:32 或 272"></label>
+              <div class="form-actions"><button class="btn btn-primary" type="submit">保存并评分</button></div>
+            </form>
+            <p class="hint">允许部分填写，未填写项会在总分中自动归一化。</p>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>历史记录</h2></div>
+            <div id="record-list" class="record-list"></div>
+          </div>
+        </div>
+
+        <div class="card" id="advice-card">
+          <div class="card-head">
+            <h2>AI 训练与生活建议</h2>
+            <div class="btn-row">
+              <button class="btn btn-primary" id="advice-btn">生成 AI 建议</button>
+              <button class="btn btn-ghost" id="advice-export" hidden>导出 Markdown</button>
+              <button class="btn btn-ghost" id="advice-print" hidden>打印 / PDF</button>
+            </div>
+          </div>
+          <div id="advice-content" class="advice-content empty">录入成绩后，点击「生成 AI 建议」获得短板诊断、四周训练计划与饮食作息建议</div>
+        </div>
+      </section>
+
+      <section id="view-timetable" class="view">
+        <div class="view-head">
+          <div>
+            <h1>课表</h1>
+            <p class="muted" id="tt-week-label">正在读取周次…</p>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-ghost" id="tt-prev">上一周</button>
+            <button class="btn btn-ghost" id="tt-current">本周</button>
+            <button class="btn btn-ghost" id="tt-next">下一周</button>
+            <button class="btn btn-ghost" id="tt-import">导入课表</button>
+            <button class="btn btn-danger" id="tt-clear">清空课表</button>
+            <button class="btn btn-primary" id="tt-add">添加课程</button>
+          </div>
+        </div>
+
+        <div class="tt-search-row">
+          <input id="tt-search" type="text" placeholder="搜索课程名 / 教师 / 地点（回车搜索）">
+          <button class="btn btn-ghost" id="tt-search-btn">搜索</button>
+          <button class="btn btn-ghost" id="tt-search-clear">清除</button>
+        </div>
+
+        <div id="tt-today" class="today-row"></div>
+
+        <div class="card timetable-card">
+          <div class="tt-scroll">
+            <div id="tt-grid" class="tt-grid"></div>
+          </div>
+        </div>
+        <div id="tt-extra" class="tt-extra"></div>
+      </section>
+
+      <section id="view-settings" class="view">
+        <div class="view-head">
+          <div>
+            <h1>设置</h1>
+            <p class="muted">兼容任意 OpenAI 协议服务，Key 只保存在服务端环境变量，前端不接触</p>
+          </div>
+        </div>
+
+        <div id="settings-llm-status" class="llm-banner" role="status" aria-live="polite">
+          <span class="llm-banner-dot" aria-hidden="true"></span>
+          <span class="llm-banner-text">正在检测大模型配置…</span>
+          <span class="llm-banner-detail"></span>
+        </div>
+
+        <div class="grid two-col">
+          <div class="card">
+            <div class="card-head"><h2>大模型接口</h2><span id="settings-status" class="badge">未检测</span></div>
+            <form id="settings-form" class="form-grid">
+              <label class="span-2">Base URL
+                <input name="base_url" type="text" placeholder="https://api.deepseek.com/v1">
+              </label>
+              <label class="span-2">模型名称
+                <input name="model" type="text" placeholder="deepseek-chat">
+              </label>
+              <div class="span-2 hint">
+                API Key 由服务器环境变量 <code>LLM_API_KEY</code> 统一配置，不会下发到浏览器。
+              </div>
+              <label class="span-2">视觉模型（导入课表图片用）
+                <input name="vision_model" type="text" placeholder="deepseek-vl2">
+              </label>
+              <label class="span-2">视觉接口 Base URL（留空则与上方文本接口一致）
+                <input name="vision_base_url" type="text" placeholder="例如支持 DeepSeek-VL2 的托管接口">
+              </label>
+              <div class="form-actions span-2">
+                <button class="btn btn-primary" type="submit">保存配置</button>
+                <button class="btn btn-ghost" type="button" id="settings-test">测试连接</button>
+              </div>
+            </form>
+            <div class="callout">
+              <strong>常见配置</strong>
+              <ul>
+                <li>DeepSeek：<code>https://api.deepseek.com/v1</code>，模型 <code>deepseek-chat</code></li>
+                <li>通义千问：<code>https://dashscope.aliyuncs.com/compatible-mode/v1</code>，模型 <code>qwen-plus</code></li>
+                <li>华为云盘古 / ModelArts：以控制台提供的兼容接口为准</li>
+                <li>课表导入：Excel / CSV / Word / PDF 用文本模型；<strong>照片需视觉模型</strong>（DeepSeek 官方文本接口不支持图片时，可在上方单独配置视觉接口，或改用其他兼容视觉模型）</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>学期与周次</h2></div>
+            <form id="semester-form" class="form-grid">
+              <label>学期开始日期<input name="semester_start_date" type="date"></label>
+              <label>总周数<input name="total_weeks" type="number" min="1" max="30"></label>
+              <div class="form-actions span-2"><button class="btn btn-primary" type="submit">保存学期</button></div>
+            </form>
+            <div class="divider"></div>
+            <div class="card-head"><h2>作息时间表</h2><button class="btn btn-ghost btn-sm" id="schedule-save" type="button">保存作息表</button></div>
+            <div id="schedule-editor" class="schedule-editor"></div>
+            <p class="hint">按学校教学作息设置，用于课表导入的节次换算，以及添加课程时按节次自动填充时间。</p>
+            <div class="divider"></div>
+            <div class="card-head"><h2>数据管理</h2></div>
+            <p class="hint">示例数据会覆盖当前档案与课表，便于快速体验完整流程。</p>
+            <div class="btn-row">
+              <button class="btn btn-ghost" id="seed-btn">载入示例数据</button>
+              <button class="btn btn-danger" id="reset-btn">清空全部数据</button>
+            </div>
+            <div class="divider"></div>
+            <p class="hint">数据存储在本机 <code>data/app.db</code>，不会上传。评分依据《国家学生体质健康标准（2014 年修订）》大学组锚点表，个别学校标准可能不同，可在 <code>server/fitness/standards.js</code> 中调整。</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="dialog" class="dialog"></dialog>
+  <div id="toast" class="toast" hidden></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
